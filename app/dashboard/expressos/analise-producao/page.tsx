@@ -12,7 +12,7 @@ type Registro = Record<string, unknown>
 type Unidade = 'count' | 'money'
 type Produto = { nome: string; unidade: Unidade; anterior: number; atual: number; extraAnterior?: number; extraAtual?: number }
 
-const BASE_ATUAL = 'base-lojas/banco.csv'
+const BASE_ATUAL = 'base-lojas/banco-junho-2026.csv'
 const ADMIN_EMAIL = 'marcelo@treinexpresso.com.br'
 
 function normalizar(value: unknown) {
