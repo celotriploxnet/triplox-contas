@@ -347,6 +347,43 @@ function updateFirstAccessInWorkbook(bytes: Uint8Array, rowData: ConsorcioRow, m
   return serializeWorkbook(workbook)
 }
 
+function clearFirstAccessInWorkbook(bytes: Uint8Array, rowData: ConsorcioRow) {
+  const workbook = XLSX.read(bytes, { type: 'array' })
+  const sheet = workbook.Sheets[workbook.SheetNames[0]]
+  if (!sheet) throw new Error('A planilha não contém uma aba com dados.')
+  const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1')
+  const headerRow = range.s.r
+  const keyColumn = sheetColumn(sheet, ['CHAVE_LOJA'])
+  const cnpjColumn = sheetColumn(sheet, ['CNPJ'])
+  if (keyColumn < 0) throw new Error('Não encontrei a coluna CHAVE_LOJA na base atual.')
+  const markedByColumn = sheetColumn(sheet, ['PrimeiroAcessoETreinamentoPor'])
+  const markedAtColumn = sheetColumn(sheet, ['PrimeiroAcessoETreinamentoEm'])
+  if (markedByColumn < 0 || markedAtColumn < 0) throw new Error('Não encontrei os dados da confirmação nesta base.')
+
+  let targetRow = -1
+  const lastRow = range.e.r
+  for (let row = headerRow + 1; row <= lastRow; row += 1) {
+    const keyCell = sheet[XLSX.utils.encode_cell({ r: row, c: keyColumn })]
+    if (rowData.chave && storeKey(keyCell?.v) === rowData.chave) {
+      targetRow = row
+      break
+    }
+  }
+  if (targetRow < 0 && rowData.cnpj && cnpjColumn >= 0) {
+    for (let row = headerRow + 1; row <= lastRow; row += 1) {
+      const cnpjCell = sheet[XLSX.utils.encode_cell({ r: row, c: cnpjColumn })]
+      if (normalizeCnpj(cnpjCell?.v) === rowData.cnpj) {
+        targetRow = row
+        break
+      }
+    }
+  }
+  if (targetRow < 0) throw new Error('Não consegui localizar a loja na base atual para desmarcar a confirmação.')
+  setSheetText(sheet, targetRow, markedByColumn, '')
+  setSheetText(sheet, targetRow, markedAtColumn, '')
+  return serializeWorkbook(workbook)
+}
+
 export default function ConsorcioPage() {
   const router = useRouter()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -363,6 +400,7 @@ export default function ConsorcioPage() {
   const [editDraft, setEditDraft] = useState<ContactDraft | null>(null)
   const [savingKey, setSavingKey] = useState('')
   const [confirmingFirstAccess, setConfirmingFirstAccess] = useState<ConsorcioRow | null>(null)
+  const [confirmingUndoFirstAccess, setConfirmingUndoFirstAccess] = useState<ConsorcioRow | null>(null)
   const [savingFirstAccessKey, setSavingFirstAccessKey] = useState('')
   const [currentUserName, setCurrentUserName] = useState('')
   const baseBytesRef = useRef<Uint8Array | null>(null)
@@ -572,6 +610,54 @@ export default function ConsorcioPage() {
       setError(failure?.code === 'storage/unauthorized'
         ? 'O Firebase Storage não autorizou registrar a confirmação. Verifique se a regra permite edição para usuários logados.'
         : failure?.message || 'Não consegui registrar a confirmação. Atualize a página e tente novamente.')
+      setInfo('')
+    } finally {
+      setSavingFirstAccessKey('')
+    }
+  }
+
+  async function undoFirstAccess(row: ConsorcioRow) {
+    if (!isAdmin) {
+      setError('Somente o administrador pode desmarcar o primeiro acesso.')
+      setConfirmingUndoFirstAccess(null)
+      return
+    }
+    setSavingFirstAccessKey(row.chave)
+    setError('')
+    setInfo('Desmarcando a confirmação…')
+    try {
+      const latestBytes = new Uint8Array(await getBytes(ref(storage, CONSORCIO_PATH)))
+      const latestRows = readConsorcio(latestBytes)
+      const latestRow = latestRows.find((item) =>
+        (row.chave && item.chave === row.chave) || (row.cnpj && item.cnpj === row.cnpj)
+      )
+      if (!latestRow) throw new Error('Não encontrei este Expresso na base atual.')
+      if (!latestRow.primeiroAcessoETreinamentoEm) {
+        setRows((current) => current.map((item) => item.chave === row.chave ? latestRow : item))
+        setConfirmingUndoFirstAccess(null)
+        setInfo('A confirmação já estava desmarcada nesta base.')
+        return
+      }
+      const updatedBytes = clearFirstAccessInWorkbook(latestBytes, latestRow)
+      const updatedBlob = new Blob([updatedBytes.buffer as ArrayBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      await uploadBytes(ref(storage, CONSORCIO_PATH), updatedBlob, {
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      baseBytesRef.current = updatedBytes
+      setRows((current) => current.map((item) => item.chave === row.chave
+        ? { ...item, primeiroAcessoETreinamentoPor: '', primeiroAcessoETreinamentoEm: '' }
+        : item
+      ))
+      setConfirmingUndoFirstAccess(null)
+      setInfo(`Confirmação de primeiro acesso removida para ${row.nomeEmpresa}.`)
+    } catch (cause: unknown) {
+      console.error('Falha ao desmarcar primeiro acesso do consórcio:', cause)
+      const failure = cause as { code?: string; message?: string }
+      setError(failure?.code === 'storage/unauthorized'
+        ? 'O Firebase Storage não autorizou desmarcar a confirmação. Verifique se sua conta tem permissão para atualizar a base.'
+        : failure?.message || 'Não consegui desmarcar a confirmação. Atualize a página e tente novamente.')
       setInfo('')
     } finally {
       setSavingFirstAccessKey('')
@@ -904,6 +990,18 @@ export default function ConsorcioPage() {
                           Marcado por {row.primeiroAcessoETreinamentoPor || 'usuário'}
                           {formatAuditDate(row.primeiroAcessoETreinamentoEm) ? ` em ${formatAuditDate(row.primeiroAcessoETreinamentoEm)}` : ''}
                         </p>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => { setConfirmingUndoFirstAccess(row); setError(''); setInfo('') }}
+                            disabled={Boolean(savingKey) || Boolean(savingFirstAccessKey) || uploading || Boolean(editingKey)}
+                            aria-label={`Desmarcar primeiro acesso de ${row.nomeEmpresa}`}
+                            style={{ ...secondaryButtonStyle, display: 'inline-flex', alignItems: 'center', gap: '.4rem', marginTop: '.25rem', color: '#991b1b', borderColor: '#fecaca' }}
+                          >
+                            <X size={16} aria-hidden="true" />
+                            {savingFirstAccessKey === row.chave ? 'Desmarcando…' : 'Desmarcar confirmação'}
+                          </button>
+                        )}
                       </>
                     ) : (
                       <button
@@ -1004,6 +1102,46 @@ export default function ConsorcioPage() {
                 style={{ opacity: savingFirstAccessKey ? 0.7 : 1 }}
               >
                 {savingFirstAccessKey ? 'Salvando…' : 'Sim, confirmei'}
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
+      {confirmingUndoFirstAccess && typeof document !== 'undefined' && createPortal(
+        <div style={confirmationOverlayStyle} onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !savingFirstAccessKey) setConfirmingUndoFirstAccess(null)
+        }}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="undo-first-access-dialog-title"
+            aria-describedby="undo-first-access-dialog-description"
+            className="card"
+            style={confirmationDialogStyle}
+          >
+            <span className="pill">Ação do administrador</span>
+            <h2 id="undo-first-access-dialog-title" style={{ margin: 0, fontSize: '1.2rem' }}>Desmarcar primeiro acesso?</h2>
+            <p id="undo-first-access-dialog-description" className="p-muted" style={{ margin: 0 }}>
+              A confirmação de <strong>{confirmingUndoFirstAccess.nomeEmpresa}</strong> será removida, incluindo o nome de quem marcou e a data e o horário. O colaborador poderá marcar novamente depois.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '.6rem', marginTop: '.3rem' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmingUndoFirstAccess(null)}
+                disabled={Boolean(savingFirstAccessKey)}
+                style={secondaryButtonStyle}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void undoFirstAccess(confirmingUndoFirstAccess)}
+                disabled={Boolean(savingFirstAccessKey)}
+                className="btn-primary"
+                style={{ background: '#b91c1c', opacity: savingFirstAccessKey ? 0.7 : 1 }}
+              >
+                {savingFirstAccessKey ? 'Desmarcando…' : 'Sim, desmarcar'}
               </button>
             </div>
           </section>
