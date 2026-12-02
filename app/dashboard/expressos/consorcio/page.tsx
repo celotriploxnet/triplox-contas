@@ -395,6 +395,7 @@ export default function ConsorcioPage() {
   const [info, setInfo] = useState('')
   const [rows, setRows] = useState<ConsorcioRow[]>([])
   const [search, setSearch] = useState('')
+  const [firstAccessFilter, setFirstAccessFilter] = useState<'all' | 'pending'>('all')
   const [selectedFileName, setSelectedFileName] = useState('')
   const [editingKey, setEditingKey] = useState('')
   const [editDraft, setEditDraft] = useState<ContactDraft | null>(null)
@@ -760,14 +761,22 @@ export default function ConsorcioPage() {
 
   const visibleRows = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase('pt-BR')
-    if (!needle) return rows
+    const baseRows = firstAccessFilter === 'pending'
+      ? rows.filter((row) => !row.primeiroAcessoETreinamentoEm)
+      : rows
+    if (!needle) return baseRows
     const digits = needle.replace(/\D/g, '')
-    return rows.filter((row) => {
+    return baseRows.filter((row) => {
       const searchable = `${row.nomeEmpresa} ${row.codigoUsuario} ${row.cpfUsuario} ${row.dataNascimento} ${row.chave} ${row.cnpj} ${row.telefone} ${row.email}`
         .toLocaleLowerCase('pt-BR')
       return searchable.includes(needle) || (digits.length >= 3 && row.cnpj.includes(digits))
     })
-  }, [rows, search])
+  }, [firstAccessFilter, rows, search])
+
+  const firstAccessCounts = useMemo(() => {
+    const marked = rows.filter((row) => Boolean(row.primeiroAcessoETreinamentoEm)).length
+    return { total: rows.length, marked, pending: rows.length - marked }
+  }, [rows])
 
   return (
     <section style={{ display: 'grid', gap: '1rem' }}>
@@ -786,6 +795,29 @@ export default function ConsorcioPage() {
           </button>
         </div>
       </header>
+
+      <section aria-label="Resumo do primeiro acesso ao consórcio" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '.75rem' }}>
+        <div className="card" style={{ display: 'grid', gap: '.25rem' }}>
+          <span className="p-muted" style={{ margin: 0 }}>Expressos na lista de consórcios</span>
+          <strong style={{ fontSize: '1.7rem', lineHeight: 1.1 }}>{firstAccessCounts.total.toLocaleString('pt-BR')}</strong>
+          <span className="p-muted" style={{ margin: 0, fontSize: '.82rem' }}>Total de registros carregados</span>
+        </div>
+        <div className="card" style={{ display: 'grid', gap: '.25rem' }}>
+          <span className="p-muted" style={{ margin: 0 }}>Primeiro acesso marcado</span>
+          <strong style={{ color: '#166534', fontSize: '1.7rem', lineHeight: 1.1 }}>{firstAccessCounts.marked.toLocaleString('pt-BR')}</strong>
+          <span className="p-muted" style={{ margin: 0, fontSize: '.82rem' }}>Confirmação registrada na base</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setFirstAccessFilter((current) => current === 'pending' ? 'all' : 'pending')}
+          aria-pressed={firstAccessFilter === 'pending'}
+          style={{ ...secondaryButtonStyle, display: 'grid', justifyItems: 'start', alignContent: 'center', gap: '.25rem', textAlign: 'left', background: firstAccessFilter === 'pending' ? '#fff7ed' : '#fff', borderColor: firstAccessFilter === 'pending' ? '#fdba74' : undefined }}
+        >
+          <span style={{ color: '#9a3412', fontWeight: 600 }}>Ainda sem primeiro acesso</span>
+          <strong style={{ color: '#9a3412', fontSize: '1.7rem', lineHeight: 1.1 }}>{firstAccessCounts.pending.toLocaleString('pt-BR')}</strong>
+          <span className="p-muted" style={{ margin: 0, fontSize: '.82rem' }}>{firstAccessFilter === 'pending' ? 'Toque para ver todos' : 'Toque para listar os pendentes'}</span>
+        </button>
+      </section>
 
       {isAdmin && (
         <div className="card" style={{ display: 'grid', gap: '.75rem' }}>
@@ -829,6 +861,9 @@ export default function ConsorcioPage() {
       <div className="card" style={{ display: 'grid', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <strong>{visibleRows.length} resultado{visibleRows.length === 1 ? '' : 's'}</strong>
+          {firstAccessFilter === 'pending' && (
+            <span className="pill">Sem primeiro acesso marcado</span>
+          )}
           <input
             className="input"
             type="search"
