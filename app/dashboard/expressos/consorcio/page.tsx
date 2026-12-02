@@ -925,6 +925,11 @@ export default function ConsorcioPage() {
                   </div>
 
                   <div>
+                    <span style={fieldLabelStyle}>Chave Loja</span>
+                    <strong style={{ display: 'block' }}>{row.chave || 'Não informada'}</strong>
+                  </div>
+
+                  <div>
                     <span style={fieldLabelStyle}>CPF</span>
                     {isEditing && rowDraft ? (
                       <input
