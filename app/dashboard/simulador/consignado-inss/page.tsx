@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import styles from './ConsignadoINSSSimulator.module.css'
 
 type Step =
@@ -80,6 +81,8 @@ function getFollowingDate() {
 }
 
 export default function ConsignadoINSSSimulator() {
+  const pathname = usePathname()
+  const isExternalSimulator = pathname.startsWith('/simuladores/')
   const [step, setStep] = useState<Step>('welcome')
   const [cpf, setCpf] = useState('')
   const [error, setError] = useState('')
@@ -200,7 +203,11 @@ export default function ConsignadoINSSSimulator() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Link href="/dashboard" className={styles.brand} aria-label="Voltar ao painel do portal">
+        <Link
+          href={isExternalSimulator ? '/simuladores' : '/dashboard'}
+          className={styles.brand}
+          aria-label={isExternalSimulator ? 'Voltar aos simuladores' : 'Voltar ao painel do portal'}
+        >
           <Image src="/logos/logobradescoexpresso.png" alt="Bradesco Expresso" width={190} height={80} priority />
         </Link>
         <span className={styles.trainingBadge}>Simulador demonstrativo</span>
@@ -256,7 +263,7 @@ export default function ConsignadoINSSSimulator() {
               <div className={styles.sectionHeading}>
                 <span className={styles.sectionEyebrow}>Antes de começar</span>
                 <h2>Fique atento ao fluxo da contratação</h2>
-                <p>Antes de iniciar o consignado, explique ao cliente estes pontos:</p>
+                <p className={styles.flowIntroText}>Antes de iniciar o consignado, explique ao cliente estes pontos:</p>
               </div>
               <div className={styles.flowImage}>
                 <Image
