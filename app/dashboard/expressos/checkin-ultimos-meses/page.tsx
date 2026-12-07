@@ -103,7 +103,7 @@ export default function CheckinUltimosMesesPage() {
     setBusy(true)
     setError('')
     try {
-      const bytes = await getBytes(ref(storage, CHECKIN_BASE_PATH))
+      const bytes = new Uint8Array(await getBytes(ref(storage, CHECKIN_BASE_PATH)))
       setRecords(parseCheckinWorkbook(bytes))
       setBaseMissing(false)
     } catch (cause: any) {
