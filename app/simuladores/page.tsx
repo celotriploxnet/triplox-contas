@@ -31,6 +31,9 @@ export default async function SimuladoresPage() {
             <span style={{ color: '#34259b', fontWeight: 700 }}>Abrir simulador</span>
           </Link>
         </div>
+        <footer style={{ padding: '1.25rem .25rem .5rem', textAlign: 'center', color: '#667085', fontSize: '.85rem' }}>
+          Sistema desenvolvido por Marcelo Sant&apos;Anna
+        </footer>
       </section>
     </SimuladoresShell>
   )

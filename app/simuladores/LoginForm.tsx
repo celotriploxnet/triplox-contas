@@ -33,7 +33,7 @@ export default function LoginForm() {
   }
 
   return (
-    <main style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', padding: '1.25rem', background: 'radial-gradient(circle at top right, #fee2e2, transparent 38%), #f5f7fb' }}>
+    <main style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', background: 'radial-gradient(circle at top right, #fee2e2, transparent 38%), #f5f7fb' }}>
       <section className="card" style={{ width: 'min(100%, 440px)', padding: 'clamp(1.35rem, 5vw, 2.25rem)', display: 'grid', gap: '1.1rem', borderRadius: 24, boxShadow: '0 24px 70px rgba(20, 28, 50, .12)' }}>
         <div style={{ display: 'grid', gap: '.4rem' }}>
           <span className="pill" style={{ justifySelf: 'start' }}>Área externa · Acesso restrito</span>
@@ -56,6 +56,9 @@ export default function LoginForm() {
         </form>
         <p className="p-muted" style={{ margin: 0, fontSize: '.85rem' }}>Esta área dá acesso apenas aos materiais de simulação.</p>
       </section>
+      <footer style={{ width: '100%', marginTop: 'auto', paddingTop: '1.5rem', textAlign: 'center', color: '#667085', fontSize: '.85rem' }}>
+        Sistema desenvolvido por Marcelo Sant&apos;Anna
+      </footer>
     </main>
   )
 }
