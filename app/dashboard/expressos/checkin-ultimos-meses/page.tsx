@@ -228,7 +228,7 @@ export default function CheckinUltimosMesesPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '.7rem' }}>
               {matchingVisits.map((item, index) => (
                 <article id={matchingVisits.findIndex((other) => other.chave === item.chave) === index ? `loja-${item.chave}` : undefined} key={`${item.chave}-${item.dataISO}-${index}`} className="card-soft" style={{ display: 'grid', gap: '.4rem', scrollMarginTop: 20 }}>
-                  <div><span className="p-muted">Nome do usuário multiplicador</span><div><b>{item.nomeUsuarioMultiplicador || '—'}</b></div></div>
+                  <div><span className="p-muted">COLABORADOR QUE REALIZOU:</span><div><b>{item.nomeUsuarioMultiplicador || '—'}</b></div></div>
                   <div><span className="p-muted">Chave Loja</span><div><b>{item.chave}</b></div></div>
                   <div><span className="p-muted">Nome da loja</span><div>{item.nome || '—'}</div></div>
                   <div><span className="p-muted">Agência</span><div>{item.agencia || '—'}</div></div>
