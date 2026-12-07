@@ -29,6 +29,14 @@ import * as XLSX from 'xlsx'
 import { auth, db, storage } from '@/lib/firebase'
 import PlanoComercialExpresso from './PlanoComercialExpresso'
 import {
+  CHECKIN_BASE_PATH,
+  currentMonthLabel,
+  formatCheckinDate,
+  getRecentCheckins,
+  parseCheckinWorkbook,
+  type CheckinPorLoja,
+} from '@/lib/checkin-recentes'
+import {
   calcPontosContasExpressoGeral,
   calcPontosExpressoGeral,
 } from '@/lib/pontuacao-junho-2026'
@@ -839,6 +847,9 @@ export default function ExpressoGeralPage() {
   const [baseAtualizadaEm, setBaseAtualizadaEm] = useState('')
 
   const [rows, setRows] = useState<RowBase[]>([])
+  const [checkinsRecentes, setCheckinsRecentes] = useState<Map<string, CheckinPorLoja>>(new Map())
+  const [checkinMonths, setCheckinMonths] = useState<{ key: string; label: string }[]>([])
+  const [checkinBaseIndisponivel, setCheckinBaseIndisponivel] = useState(false)
   const [chavesConsorcio, setChavesConsorcio] = useState<Set<string>>(new Set())
   const [allRowsLoaded, setAllRowsLoaded] = useState(false)
   const [resumoExpressos, setResumoExpressos] =
@@ -1140,6 +1151,21 @@ export default function ExpressoGeralPage() {
       // esteja disponível ou o usuário não tenha acesso a esse arquivo.
       console.warn('Não foi possível carregar as chaves de consórcio liberado:', e)
       setChavesConsorcio(new Set())
+    }
+  }
+
+  async function carregarCheckinsRecentes() {
+    try {
+      const bytes = new Uint8Array(await getBytes(ref(storage, CHECKIN_BASE_PATH)))
+      const resultado = getRecentCheckins(parseCheckinWorkbook(bytes))
+      setCheckinsRecentes(new Map([...resultado.byKey].map(([key, value]) => [normalizeStoreKey(key), value])))
+      setCheckinMonths(resultado.months)
+      setCheckinBaseIndisponivel(false)
+    } catch (e: any) {
+      console.warn('Não foi possível carregar a base recente de check-ins:', e)
+      setCheckinsRecentes(new Map())
+      setCheckinMonths([])
+      setCheckinBaseIndisponivel(true)
     }
   }
 
@@ -1499,6 +1525,7 @@ export default function ExpressoGeralPage() {
       carregarPrimeirosRegistros()
       carregarDataAtualizacaoBase()
       carregarChavesConsorcio()
+      carregarCheckinsRecentes()
     })
 
     return () => unsub()
@@ -1818,6 +1845,37 @@ Maiores informações favor entrar em contato com nossa equipe.\n\nChave Loja: $
         className="card"
         style={{
           display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '.75rem',
+          background: '#fff8e6',
+          border: '1px solid #f0d27a',
+        }}
+      >
+        <div style={{ display: 'grid', gap: '.2rem' }}>
+          <strong>⚠️ Atenção: check-ins dos últimos 2 meses</strong>
+          {checkinBaseIndisponivel ? (
+            <span className="p-muted">A lista ainda não foi carregada ou não está disponível.</span>
+          ) : (
+            <span className="p-muted">
+              {checkinsRecentes.size} Expressos já receberam check-in em {checkinMonths.map((month) => month.label).join(' e ') || 'nenhum dos dois meses anteriores'}. Não faça novo check-in nesses Expressos durante {currentMonthLabel()}.
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => router.push('/dashboard/expressos/checkin-ultimos-meses')}
+          style={{ border: '1px solid #c8102e', background: '#fff', color: '#a40f29', borderRadius: 999, padding: '.65rem .95rem', fontWeight: 800, cursor: 'pointer' }}
+        >
+          🗺️ Ver lista e mapa
+        </button>
+      </div>
+
+      <div
+        className="card"
+        style={{
+          display: 'flex',
           gap: '1rem',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -2117,6 +2175,17 @@ Maiores informações favor entrar em contato com nossa equipe.\n\nChave Loja: $
                     <Pill style={pontosPillStyle} title="Ativo se Pontos >= 10">
                       Pontos: {formatPontos(pontos)}
                     </Pill>
+
+                    {checkinsRecentes.has(normalizeStoreKey(r.chave)) && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/dashboard/expressos/checkin-ultimos-meses?chave=${encodeURIComponent(normalizeStoreKey(r.chave))}`)}
+                        style={{ background: 'rgba(245,158,11,.16)', border: '1px solid rgba(217,119,6,.32)', color: '#92400e', borderRadius: 999, padding: '.35rem .7rem', fontWeight: 800, cursor: 'pointer' }}
+                        title={`Ver os dados do check-in dessa Chave Loja, realizado em ${formatCheckinDate(checkinsRecentes.get(normalizeStoreKey(r.chave))!.dataMaisRecente)}. Evitar novo check-in durante ${currentMonthLabel()}.`}
+                      >
+                        ⛔ Check-in: {checkinsRecentes.get(normalizeStoreKey(r.chave))!.meses.map((key) => checkinMonths.find((month) => month.key === key)?.label.split(' ')[0] || key).join(' e ')}
+                      </button>
+                    )}
 
 
 

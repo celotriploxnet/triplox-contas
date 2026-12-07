@@ -55,6 +55,13 @@ export default function ExpressosMenuPage() {
       pill: 'Produção',
     },
     {
+      title: '🗺️ Check-ins dos últimos 2 meses',
+      desc: 'Consulte no mapa os Expressos visitados e confira a Chave Loja antes de agendar outro check-in.',
+      href: '/dashboard/expressos/checkin-ultimos-meses',
+      enabled: true,
+      pill: 'Visitas',
+    },
+    {
       title: '🚀 Acelerador (próximos da faixa)',
       desc: 'Ranking dos expressos mais próximos de subir o percentual.',
       href: '/dashboard/expressos/acelerador',
