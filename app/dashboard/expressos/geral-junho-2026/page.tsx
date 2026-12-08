@@ -54,7 +54,6 @@ const EXPRESSOS_COLLECTION = 'expressos_registro_junho_2026'
 const EXPRESSOS_COLLECTION_ANTIGA = 'expressos_registro'
 const RESUMO_EXPRESSOS_DOC = 'resumo_expressos_junho_2026'
 const LIMIT_NO_SEARCH = 10
-const IMAGEM_SAQUE_SEM_CARTAO = '/materiais/saque-sem-cartao/guia-saque-sem-cartao.png'
 
 type RowBase = {
   chave: string
@@ -1706,65 +1705,6 @@ export default function ExpressoGeralPage() {
     }
   }
 
-  async function copySaqueSemCartaoWhatsApp(r: RowBase) {
-    try {
-      const msg = `Informamos que o procedimento para emissão do Recibo de Retirada foi atualizado.
-
-O SAQUE SEM CARTÃO será realizado exclusivamente pelo tablet usando a Plataforma Bradesco Expresso. O serviço está liberado para qualquer cliente Bradesco, com ou sem senha, utilizando a funcionalidade SERVIÇOS - SAQUE SEM CARTÃO.
-
-Maiores informações favor entrar em contato com nossa equipe.
-
-Chave Loja: ${r.chave || '-'}
-Nome do Expresso: ${r.nome || '-'}`
-
-      await navigator.clipboard.writeText(msg)
-      setInfo('Mensagem de Saque sem Cartão copiada ✅ (cole no WhatsApp)')
-      setError(null)
-    } catch (e) {
-      console.error(e)
-      setError('Não consegui copiar a mensagem de Saque sem Cartão.')
-    }
-  }
-
-  async function compartilharSaqueSemCartaoWhatsApp(r: RowBase) {
-    const msg = `Informamos que o procedimento para emissão do Recibo de Retirada foi atualizado.\n\nO SAQUE SEM CARTÃO será realizado exclusivamente pelo tablet usando a Plataforma Bradesco Expresso. O serviço está liberado para qualquer cliente Bradesco, com ou sem senha, utilizando a funcionalidade SERVIÇOS - SAQUE SEM CARTÃO.
-
-Maiores informações favor entrar em contato com nossa equipe.\n\nChave Loja: ${r.chave || '-'}\nNome do Expresso: ${r.nome || '-'}`
-
-    try {
-      const response = await fetch(IMAGEM_SAQUE_SEM_CARTAO)
-      if (!response.ok) throw new Error('Não consegui carregar a arte do comunicado.')
-      const blob = await response.blob()
-      const file = new File([blob], 'guia-saque-sem-cartao.png', { type: 'image/png' })
-      const shareNav = navigator as Navigator & {
-        share?: (data: { title?: string; text?: string; files?: File[] }) => Promise<void>
-        canShare?: (data: { files?: File[] }) => boolean
-      }
-      const shareData = { title: 'Saque sem cartão no Bradesco Expresso', text: msg, files: [file] }
-
-      if (shareNav.share && shareNav.canShare?.({ files: [file] })) {
-        await shareNav.share(shareData)
-        setInfo('Comunicado e imagem enviados para o menu de compartilhamento.')
-      } else {
-        await navigator.clipboard.writeText(msg)
-        const imageUrl = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = imageUrl
-        link.download = file.name
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
-        window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000)
-        setInfo('Texto copiado e imagem baixada. No WhatsApp, cole o texto e anexe o guia.')
-      }
-      setError(null)
-    } catch (e: any) {
-      if (e?.name === 'AbortError') return
-      console.error(e)
-      setError('Não consegui preparar o compartilhamento. Copie o texto e baixe a imagem separadamente.')
-    }
-  }
-
   function irParaReportar(r: RowBase) {
     const params = new URLSearchParams({
       chaveLoja: r.chave || '',
@@ -2282,54 +2222,6 @@ Maiores informações favor entrar em contato com nossa equipe.\n\nChave Loja: $
                     </LightButton>
                   </div>
                 </div>
-
-                <div
-                    className="card-soft"
-                    style={{
-                      padding: '.7rem .9rem',
-                      background: 'rgba(34,197,94,.08)',
-                      border: '1px solid rgba(34,197,94,.22)',
-                    }}
-                    title="Comunicado disponível para todos os Expressos."
-                  >
-                    <div
-                      style={{
-                        fontWeight: 900,
-                        color: 'rgba(21,128,61,.98)',
-                        fontSize: '.9rem',
-                      }}
-                    >
-                      💵 Comunicado: saque sem cartão no tablet
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '.75rem',
-                        flexWrap: 'wrap',
-                        marginTop: '.2rem',
-                      }}
-                    >
-                      <div className="p-muted" style={{ fontSize: 12 }}>
-                        Copie e envie as orientações para este Expresso.
-                      </div>
-
-                      <LightButton
-                        onClick={() => compartilharSaqueSemCartaoWhatsApp(r)}
-                        title="Compartilhar o texto e a imagem do guia"
-                      >
-                        📤 Enviar com imagem
-                      </LightButton>
-
-                      <LightButton
-                        onClick={() => copySaqueSemCartaoWhatsApp(r)}
-                        title="Copiar somente o texto do comunicado"
-                      >
-                        📋 Copiar texto
-                      </LightButton>
-                    </div>
-                  </div>
 
                 <div>
                   <div className="p-muted" style={{ fontSize: 12 }}>
