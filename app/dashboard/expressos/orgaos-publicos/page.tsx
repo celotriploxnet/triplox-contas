@@ -14,8 +14,7 @@ import {
 } from '@/lib/orgaos-publicos'
 
 const ADMIN_EMAIL = 'marcelo@treinexpresso.com.br'
-type SearchType = 'convenio' | 'municipio'
-type SubmittedSearch = { type: SearchType; value: string } | null
+type SubmittedSearch = { value: string } | null
 
 function InfoField({ label, value }: { label: string; value: string }) {
   return (
@@ -34,7 +33,6 @@ export default function OrgaosPublicosPage() {
   const [uploading, setUploading] = useState(false)
   const [baseMissing, setBaseMissing] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [searchType, setSearchType] = useState<SearchType>('convenio')
   const [searchValue, setSearchValue] = useState('')
   const [submitted, setSubmitted] = useState<SubmittedSearch>(null)
   const [searchMessage, setSearchMessage] = useState('')
@@ -74,9 +72,8 @@ export default function OrgaosPublicosPage() {
     const params = new URLSearchParams(window.location.search)
     const municipio = params.get('municipio')
     if (municipio) {
-      setSearchType('municipio')
       setSearchValue(municipio)
-      setSubmitted({ type: 'municipio', value: municipio })
+      setSubmitted({ value: municipio })
     }
   }, [])
 
@@ -84,9 +81,6 @@ export default function OrgaosPublicosPage() {
     if (!submitted) return []
     const query = normalizePublicOrgText(submitted.value)
     if (!query) return []
-    if (submitted.type === 'convenio') {
-      return records.filter((record) => normalizePublicOrgText(record.convenio).includes(query))
-    }
     return records.filter((record) => recordHasMunicipality(record, submitted.value))
   }, [records, submitted])
 
@@ -95,11 +89,11 @@ export default function OrgaosPublicosPage() {
     const value = searchValue.trim()
     if (!value) {
       setSubmitted(null)
-      setSearchMessage(searchType === 'convenio' ? 'Digite o nome ou parte do nome do convênio.' : 'Digite o município que deseja consultar.')
+      setSearchMessage('Digite o município que deseja consultar.')
       return
     }
     setSearchMessage('')
-    setSubmitted({ type: searchType, value })
+    setSubmitted({ value })
   }
 
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -136,31 +130,24 @@ export default function OrgaosPublicosPage() {
         <span className="pill" style={{ display: 'table', marginTop: '.75rem' }}>Consignado público · Bahia</span>
         <h1 className="h1" style={{ marginTop: '.65rem' }}>Pesquisa de órgãos conveniados</h1>
         <p className="p-muted" style={{ maxWidth: 850, marginBottom: 0 }}>
-          Pesquise pelo nome do convênio para consultar suas modalidades liberadas. A pesquisa também pode ser aberta diretamente pelo município no Expresso Geral.
+          Pesquise pelo município para consultar os convênios e as modalidades liberadas. A pesquisa também pode ser aberta diretamente pelo município no Expresso Geral.
         </p>
       </div>
 
       <form onSubmit={pesquisar} className="card" style={{ display: 'grid', gap: '.8rem' }}>
         <label style={{ display: 'grid', gap: '.35rem', fontWeight: 800 }}>
-          Pesquisar por
-          <select value={searchType} onChange={(event) => setSearchType(event.target.value as SearchType)} style={{ minHeight: 46, padding: '.65rem .8rem', border: '1px solid #cbd1da', borderRadius: 10, background: '#fff' }}>
-            <option value="convenio">Convênio</option>
-            <option value="municipio">Município</option>
-          </select>
-        </label>
-        <label style={{ display: 'grid', gap: '.35rem', fontWeight: 800 }}>
-          {searchType === 'convenio' ? 'Nome do convênio' : 'Município'}
+          Município
           <input
             value={searchValue}
             onChange={(event) => setSearchValue(event.target.value)}
-            placeholder={searchType === 'convenio' ? 'Digite o nome ou parte do convênio' : 'Digite o nome do município'}
+            placeholder="Digite o nome do município"
             autoComplete="off"
             style={{ minHeight: 48, padding: '.7rem .85rem', border: '1px solid #cbd1da', borderRadius: 10 }}
           />
         </label>
         <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="submit" className="btn-primary" disabled={busy}>
-            {busy ? 'Carregando base…' : searchType === 'convenio' ? 'Pesquisar convênio' : 'Pesquisar município'}
+            {busy ? 'Carregando base…' : 'Pesquisar município'}
           </button>
           {isAdmin && (
             <label style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '.65rem .95rem', border: '1px solid rgba(15,15,25,.16)', borderRadius: 999, background: '#fff', fontWeight: 800, cursor: uploading ? 'wait' : 'pointer' }}>
@@ -180,7 +167,7 @@ export default function OrgaosPublicosPage() {
         <div style={{ display: 'grid', gap: '.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.7rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <h2 className="h2">{results.length} modalidade(s) encontrada(s)</h2>
-            <span className="p-muted">Busca por {submitted.type === 'convenio' ? 'convênio' : 'município'}: <strong>{submitted.value}</strong></span>
+            <span className="p-muted">Busca por município: <strong>{submitted.value}</strong></span>
           </div>
           {results.length ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '.85rem' }}>
