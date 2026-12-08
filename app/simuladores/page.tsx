@@ -17,6 +17,12 @@ export default async function SimuladoresPage() {
           <h1 className="h1" style={{ margin: '.6rem 0 .3rem' }}>Escolha um simulador</h1>
           <p className="p-muted" style={{ margin: 0 }}>Acesso externo separado do restante do portal.</p>
         </div>
+        <div role="note" className="card-soft" style={{ display: 'flex', alignItems: 'flex-start', gap: '.75rem', padding: '1rem 1.15rem', border: '1px solid rgba(52,37,155,.18)', background: 'rgba(52,37,155,.05)' }}>
+          <span aria-hidden="true" style={{ fontSize: '1.2rem' }}>ℹ️</span>
+          <p style={{ margin: 0, color: '#35334a', lineHeight: 1.55 }}>
+            <strong>Versão exclusiva para uso em treinamento.</strong> As telas são demonstrativas e podem ser alteradas conforme as atualizações do sistema original.
+          </p>
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
           <Link href="/simuladores/abertura-conta" className="card" style={{ display: 'grid', gap: '.55rem', padding: '1.5rem', textDecoration: 'none', color: 'inherit', borderTop: '4px solid #e30613' }}>
             <span aria-hidden="true" style={{ fontSize: '2rem' }}>🏦</span>
