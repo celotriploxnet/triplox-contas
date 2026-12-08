@@ -62,6 +62,13 @@ export default function ExpressosMenuPage() {
       pill: 'Visitas',
     },
     {
+      title: '🏛️ Órgãos com consignado público',
+      desc: 'Pesquise os convênios e modalidades liberados na Bahia; a busca também pode abrir pelo município no Expresso Geral.',
+      href: '/dashboard/expressos/orgaos-publicos',
+      enabled: true,
+      pill: 'Consignado público',
+    },
+    {
       title: '🚀 Acelerador (próximos da faixa)',
       desc: 'Ranking dos expressos mais próximos de subir o percentual.',
       href: '/dashboard/expressos/acelerador',

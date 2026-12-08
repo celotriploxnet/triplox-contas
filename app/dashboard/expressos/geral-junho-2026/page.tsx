@@ -37,6 +37,12 @@ import {
   type CheckinPorLoja,
 } from '@/lib/checkin-recentes'
 import {
+  getOrgaoMunicipalities,
+  normalizePublicOrgMunicipality,
+  ORGAOS_PUBLICOS_BASE_PATH,
+  parseOrgaosPublicosWorkbook,
+} from '@/lib/orgaos-publicos'
+import {
   calcPontosContasExpressoGeral,
   calcPontosExpressoGeral,
 } from '@/lib/pontuacao-junho-2026'
@@ -850,6 +856,7 @@ export default function ExpressoGeralPage() {
   const [checkinsRecentes, setCheckinsRecentes] = useState<Map<string, CheckinPorLoja>>(new Map())
   const [checkinMonths, setCheckinMonths] = useState<{ key: string; label: string }[]>([])
   const [checkinBaseIndisponivel, setCheckinBaseIndisponivel] = useState(false)
+  const [municipiosComConvenioPublico, setMunicipiosComConvenioPublico] = useState<Set<string>>(new Set())
   const [chavesConsorcio, setChavesConsorcio] = useState<Set<string>>(new Set())
   const [allRowsLoaded, setAllRowsLoaded] = useState(false)
   const [resumoExpressos, setResumoExpressos] =
@@ -1166,6 +1173,16 @@ export default function ExpressoGeralPage() {
       setCheckinsRecentes(new Map())
       setCheckinMonths([])
       setCheckinBaseIndisponivel(true)
+    }
+  }
+
+  async function carregarMunicipiosComConvenioPublico() {
+    try {
+      const bytes = new Uint8Array(await getBytes(ref(storage, ORGAOS_PUBLICOS_BASE_PATH)))
+      setMunicipiosComConvenioPublico(getOrgaoMunicipalities(parseOrgaosPublicosWorkbook(bytes)))
+    } catch (e) {
+      console.warn('Não foi possível carregar os municípios com consignado público:', e)
+      setMunicipiosComConvenioPublico(new Set())
     }
   }
 
@@ -1526,6 +1543,7 @@ export default function ExpressoGeralPage() {
       carregarDataAtualizacaoBase()
       carregarChavesConsorcio()
       carregarCheckinsRecentes()
+      carregarMunicipiosComConvenioPublico()
     })
 
     return () => unsub()
@@ -2355,7 +2373,19 @@ Maiores informações favor entrar em contato com nossa equipe.\n\nChave Loja: $
                     <div className="p-muted" style={{ fontSize: 12 }}>
                       Município
                     </div>
-                    <div style={{ fontWeight: 900 }}>{r.municipio || '—'}</div>
+                    <div style={{ display: 'grid', justifyItems: 'start', gap: '.35rem', fontWeight: 900 }}>
+                      <span>{r.municipio || '—'}</span>
+                      {municipiosComConvenioPublico.has(normalizePublicOrgMunicipality(r.municipio)) && (
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/dashboard/expressos/orgaos-publicos?municipio=${encodeURIComponent(r.municipio)}`)}
+                          style={{ border: '1px solid rgba(21,128,61,.25)', borderRadius: 999, padding: '.35rem .6rem', color: '#166534', background: 'rgba(34,197,94,.09)', fontSize: '.72rem', fontWeight: 800, cursor: 'pointer', textAlign: 'left' }}
+                          title={`Consultar convênios de consignado público em ${r.municipio}`}
+                        >
+                          ✅ Município com convênio de consignado público
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="card-soft" style={{ padding: '.75rem .9rem' }}>
