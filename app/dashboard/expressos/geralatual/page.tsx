@@ -275,6 +275,46 @@ function onlyDigits(v: any) {
   return toStr(v).replace(/\D/g, '')
 }
 
+function matchesExpressoSearch(row: RowBase, query: string, docId = '') {
+  const normalizedQuery = normalizeText(query)
+  if (!normalizedQuery) return true
+
+  const queryWords = normalizedQuery.split(' ').filter(Boolean)
+  const textFields = [
+    docId,
+    row.nome,
+    row.chave,
+    row.municipio,
+    row.agencia,
+    row.pacb,
+    `${row.agencia}/${row.pacb}`,
+    row.statusAnalise,
+    row.regional,
+    row.uf,
+    row.responsavel,
+    row.telefoneResponsavel,
+  ]
+  const normalizedFields = textFields.map(normalizeText).filter(Boolean)
+  const allText = normalizedFields.join(' ')
+
+  // Cada palavra pode corresponder a qualquer um dos campos. Isso permite
+  // buscas parciais e evita falhas por pontuação, espaços ou acentuação.
+  const wordsMatch = queryWords.every((word) =>
+    normalizedFields.some((field) => field.includes(word))
+  )
+
+  const numericQuery = /^[\d\s./-]+$/.test(toStr(query))
+  const queryDigits = numericQuery ? onlyDigits(query) : ''
+  const numericFields = [row.chave, row.agencia, row.pacb, docId]
+    .map(onlyDigits)
+    .filter(Boolean)
+  const digitMatch = Boolean(
+    queryDigits && numericFields.some((field) => field.includes(queryDigits))
+  )
+
+  return wordsMatch || digitMatch || allText.includes(normalizedQuery)
+}
+
 function normalizeStoreKey(v: unknown) {
   return toStr(v).replace(/\D/g, '').replace(/^0+(?=\d)/, '')
 }
@@ -408,7 +448,14 @@ function buildEmptyRowFromRegistro(data: any): RowBase {
     chave: firstValue(data.chave, data.chaveLoja, data.chave_loja),
     nome: firstValue(data.nome, data.nomeLoja, data.nome_loja, data.expresso),
     municipio: firstValue(data.municipio, data.cidade),
-    agencia: firstValue(data.agencia, agPacb.agencia),
+    agencia: firstValue(
+      data.agencia,
+      data.cod_ag,
+      data.COD_AG,
+      data.codigo_agencia,
+      data.codigoAgencia,
+      agPacb.agencia
+    ),
     pacb: firstValue(data.pacb, agPacb.pacb),
     statusAnalise: firstValue(data.statusAnalise, data.status_analise, data.status),
     dtCertificacao: firstValue(data.dtCertificacao, data.dt_certificacao),
@@ -883,6 +930,7 @@ export default function ExpressoGeralPage() {
     useState<ResumoExpressos | null>(null)
   const [topExpressosAbaixoMeta, setTopExpressosAbaixoMeta] = useState<ExpressoAbaixoMeta[]>([])
   const [rankingPontosDisponivel, setRankingPontosDisponivel] = useState(false)
+  const [rankingAbaixoMetaAberto, setRankingAbaixoMetaAberto] = useState(false)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [contatosAbertos, setContatosAbertos] = useState<
     Record<string, boolean>
@@ -1040,7 +1088,6 @@ export default function ExpressoGeralPage() {
       setError(null)
 
       const termoTexto = normalizeText(termoOriginal)
-      const termoNumerico = onlyDigits(termoOriginal)
 
       // Busca geral na coleção de Junho e filtra localmente.
       // Isso permite encontrar QUALQUER PARTE do nome do expresso,
@@ -1056,42 +1103,7 @@ export default function ExpressoGeralPage() {
             docId: docSnap.id,
           }
         })
-        .filter(({ row, docId }) => {
-          const textoBusca = normalizeText(
-            [
-              docId,
-              row.nome,
-              row.chave,
-              row.municipio,
-              row.agencia,
-              row.pacb,
-              `${row.agencia}/${row.pacb}`,
-              `${row.agencia} / ${row.pacb}`,
-              `${row.agencia} ${row.pacb}`,
-              row.statusAnalise,
-              row.regional,
-              row.uf,
-              row.responsavel,
-              row.telefoneResponsavel,
-            ].join(' ')
-          )
-
-          const numerosBusca = onlyDigits(
-            [
-              docId,
-              row.chave,
-              row.agencia,
-              row.pacb,
-              `${row.agencia}${row.pacb}`,
-              row.telefoneResponsavel,
-            ].join(' ')
-          )
-
-          return (
-            Boolean(termoTexto && textoBusca.includes(termoTexto)) ||
-            Boolean(termoNumerico && numerosBusca.includes(termoNumerico))
-          )
-        })
+        .filter(({ row, docId }) => matchesExpressoSearch(row, termoOriginal, docId))
         .map(({ row }) => row)
 
       resultado.sort((a, b) => {
@@ -1657,41 +1669,7 @@ export default function ExpressoGeralPage() {
       return true
     })
 
-    if (term || termDigits) {
-      list = list.filter(({ r }) => {
-        const hay = normalizeText(
-          [
-            r.nome,
-            r.chave,
-            r.municipio,
-            r.agencia,
-            r.pacb,
-            `${r.agencia}/${r.pacb}`,
-            `${r.agencia} / ${r.pacb}`,
-            r.statusAnalise,
-            r.regional,
-            r.uf,
-            r.responsavel,
-            r.telefoneResponsavel,
-          ].join(' ')
-        )
-
-        const hayDigits = onlyDigits(
-          [
-            r.chave,
-            r.agencia,
-            r.pacb,
-            `${r.agencia}${r.pacb}`,
-            r.telefoneResponsavel,
-          ].join(' ')
-        )
-
-        return (
-          Boolean(term && hay.includes(term)) ||
-          Boolean(termDigits && hayDigits.includes(termDigits))
-        )
-      })
-    }
+    if (term || termDigits) list = list.filter(({ r }) => matchesExpressoSearch(r, q))
 
     // Ordena Expressos com produção abaixo da meta antes de limitar a prévia.
     list.sort((a, b) => {
@@ -1957,9 +1935,9 @@ export default function ExpressoGeralPage() {
           background: 'linear-gradient(135deg, rgba(255,251,235,.98), #fff)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.7rem' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.7rem', flexWrap: 'wrap' }}>
           <span aria-hidden="true" style={{ fontSize: '1.35rem', lineHeight: 1 }}>⚠️</span>
-          <div>
+          <div style={{ flex: 1 }}>
             <strong style={{ color: '#92400e', fontSize: '1rem' }}>
               Fique atento aos Expressos que ainda não completaram os 10 pontos
             </strong>
@@ -1967,11 +1945,29 @@ export default function ExpressoGeralPage() {
               Os dez Expressos com produtos e pontuação de 1 a 9 aparecem primeiro, do mais próximo ao objetivo até os demais.
             </p>
           </div>
+          <button
+            type="button"
+            aria-expanded={rankingAbaixoMetaAberto}
+            onClick={() => setRankingAbaixoMetaAberto((aberto) => !aberto)}
+            style={{ ...priorityButtonStyle, flexShrink: 0, alignSelf: 'center' }}
+          >
+            {rankingAbaixoMetaAberto ? 'Ocultar Expressos ▲' : 'Mostrar Expressos ▼'}
+          </button>
         </div>
 
-        {topExpressosAbaixoMeta.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 245px), 1fr))', gap: '.65rem' }}>
-            {topExpressosAbaixoMeta.map((expresso) => (
+        <div
+          aria-hidden={!rankingAbaixoMetaAberto}
+          style={{
+            maxHeight: rankingAbaixoMetaAberto ? 3000 : 0,
+            opacity: rankingAbaixoMetaAberto ? 1 : 0,
+            overflow: 'hidden',
+            transition: 'max-height 420ms ease, opacity 260ms ease',
+            pointerEvents: rankingAbaixoMetaAberto ? 'auto' : 'none',
+          }}
+        >
+          {topExpressosAbaixoMeta.length > 0 ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 245px), 1fr))', gap: '.65rem', paddingTop: '.1rem' }}>
+              {topExpressosAbaixoMeta.map((expresso) => (
               <article
                 key={`${expresso.chave}-${expresso.agencia}-${expresso.pacb}`}
                 className="card-soft"
@@ -2002,15 +1998,16 @@ export default function ExpressoGeralPage() {
                   Localizar no Expresso Geral
                 </button>
               </article>
-            ))}
-          </div>
-        ) : (
-          <p className="p-muted" style={{ margin: 0, fontSize: '.84rem' }}>
-            {rankingPontosDisponivel
-              ? 'Nenhum Expresso com produtos e pontuação entre 1 e 9 nesta base.'
-              : 'A lista será calculada quando o administrador sincronizar a base pelo botão acima.'}
-          </p>
-        )}
+              ))}
+            </div>
+          ) : (
+            <p className="p-muted" style={{ margin: 0, fontSize: '.84rem' }}>
+              {rankingPontosDisponivel
+                ? 'Nenhum Expresso com produtos e pontuação entre 1 e 9 nesta base.'
+                : 'A lista será calculada quando o administrador sincronizar a base pelo botão acima.'}
+            </p>
+          )}
+        </div>
       </section>
 
       <div className="card" style={{ display: 'grid', gap: '1rem' }}>
@@ -2021,10 +2018,10 @@ export default function ExpressoGeralPage() {
               className="input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Nome, chave ou agência..."
+              placeholder="Nome, chave, município, agência ou código..."
             />
             <div className="p-muted" style={{ marginTop: '.35rem', fontSize: 12 }}>
-              A página carrega inicialmente só <b>{LIMIT_NO_SEARCH}</b> registros.
+              Busque por nome, Chave Loja, município, agência ou código. A busca ignora acentos e aceita partes do texto.
             </div>
           </label>
 
