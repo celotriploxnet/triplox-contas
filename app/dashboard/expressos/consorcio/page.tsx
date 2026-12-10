@@ -787,7 +787,7 @@ export default function ConsorcioPage() {
           A lista exibe as lojas com usuário de consórcio liberado e os dados de contato disponíveis.
         </p>
         <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
-          <button type="button" className="btn-primary" onClick={() => router.push('/dashboard/expressos/geral-junho-2026')}>
+          <button type="button" className="btn-primary" onClick={() => router.push('/dashboard/expressos/geralatual')}>
             Voltar ao Expresso Geral
           </button>
           <button type="button" onClick={() => void loadData()} disabled={loading || checkingAuth} style={secondaryButtonStyle}>

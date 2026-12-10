@@ -278,7 +278,7 @@ export default function InformacoesGerenciaisPage() {
           <p className="p-muted" style={{ margin: '.4rem 0 0' }}>Consulte os dados cadastrais, regionais, treinamento e situação da loja pela chave loja.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
-          <button type="button" className="btn-primary" onClick={() => router.push('/dashboard/expressos/geral-junho-2026')} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
+          <button type="button" className="btn-primary" onClick={() => router.push('/dashboard/expressos/geralatual')} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
             <ArrowLeft size={16} /> Expresso Geral
           </button>
           <button type="button" onClick={() => void loadBase()} disabled={loading || checkingAuth} style={secondaryButtonStyle}>

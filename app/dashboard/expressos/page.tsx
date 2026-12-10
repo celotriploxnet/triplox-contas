@@ -19,7 +19,7 @@ export default function ExpressosMenuPage() {
     {
       title: '📊 Expresso Geral (visão completa)',
       desc: 'Resumo geral, filtros e contadores (transacional, treinado, certificação).',
-      href: '/dashboard/expressos/geral-junho-2026',
+      href: '/dashboard/expressos/geralatual',
       enabled: true,
       pill: 'Geral',
     },
