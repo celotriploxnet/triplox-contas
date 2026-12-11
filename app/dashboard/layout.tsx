@@ -69,6 +69,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             )}
             <NavLink href="/dashboard/treinamentos" label="Treinamentos" />
             <NavLink href="/dashboard/agenda" label="Agenda" />
+            <NavLink href="/dashboard/pos-treinamento" label="Pós-treinamento" />
             <NavLink href="/dashboard/baixa-empresa" label="Baixa" />
             <NavLink href="/dashboard/nova-prestacao" label="Prestação" />
             <NavLink href="/dashboard/historico" label="Histórico" />
