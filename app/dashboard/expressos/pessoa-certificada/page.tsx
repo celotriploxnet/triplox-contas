@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { onAuthStateChanged, User } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore'
 import { getBytes, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import * as XLSX from 'xlsx'
 
@@ -17,6 +17,15 @@ type CertRow = {
   nomeCandidato: string
   statusProva: string
   dataRealizacao: string
+  nomeFantasia?: string
+}
+
+type ExpressoInfo = {
+  chave: string
+  nome: string
+  agencia: string
+  pacb: string
+  municipio: string
 }
 
 /* =========================
@@ -28,6 +37,25 @@ function toStr(v: any) {
 
 function digitsOnly(v: any) {
   return toStr(v).replace(/\D/g, '')
+}
+
+function normalizeCode(v: any) {
+  return digitsOnly(v).replace(/^0+(?=\d)/, '')
+}
+
+function normalizeAgencyCode(v: any) {
+  return normalizeCode(toStr(v).split(/[/-]/)[0])
+}
+
+function expressoFromRegistro(data: Record<string, any>, id: string): ExpressoInfo {
+  const agPacb = toStr(data.agPacb || data.ag_pacb || data['agencia / pacb']).split('/')
+  return {
+    chave: toStr(data.chave || data.chaveLoja || data.chave_loja || id),
+    nome: corrigirTexto(data.nome || data.nomeLoja || data.nome_loja || data.expresso),
+    agencia: toStr(data.agencia || data.cod_ag || data.COD_AG || data.codigo_agencia || agPacb[0]).split('/')[0].trim(),
+    pacb: toStr(data.pacb || agPacb[1]),
+    municipio: corrigirTexto(data.municipio || data.cidade),
+  }
 }
 
 function formatCPF(v: any) {
@@ -199,6 +227,7 @@ function buildWhatsAppMessage(r: CertRow, canViewFullCpf: boolean) {
     `👤 *Candidato:* ${r.nomeCandidato || '—'}`,
     `🆔 *CPF:* ${cpfExibido || '—'}`,
     `🏪 *Chave Loja:* ${r.chaveLoja || '—'}`,
+    `🏷️ *Nome fantasia:* ${r.nomeFantasia || '—'}`,
     `🧾 *CNPJ:* ${r.cnpj || '—'}`,
     `🏢 *Correspondente:* ${r.correspondente || '—'}`,
     '',
@@ -227,6 +256,11 @@ export default function PessoaCertificadaPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [rows, setRows] = useState<CertRow[]>([])
+  const [expressos, setExpressos] = useState<ExpressoInfo[]>([])
+  const [expressosError, setExpressosError] = useState('')
+  const [expressosLoading, setExpressosLoading] = useState(false)
+  const [agenciaInput, setAgenciaInput] = useState('')
+  const [agenciaBuscada, setAgenciaBuscada] = useState('')
   const [q, setQ] = useState('')
 
   const [baseFile, setBaseFile] = useState<File | null>(null)
@@ -332,6 +366,21 @@ export default function PessoaCertificadaPage() {
     }
   }
 
+  async function loadExpressos() {
+    if (!auth.currentUser) return
+    try {
+      setExpressosLoading(true)
+      setExpressosError('')
+      const snap = await getDocs(collection(db, 'expressos_registro_junho_2026'))
+      setExpressos(snap.docs.map((item) => expressoFromRegistro(item.data(), item.id)).filter((item) => item.chave))
+    } catch (e: any) {
+      console.error('loadExpressos error:', e)
+      setExpressosError(`Não consegui consultar o Expresso Geral (${e?.code || 'erro'}).`)
+    } finally {
+      setExpressosLoading(false)
+    }
+  }
+
   async function handleUploadBase() {
     if (!user) {
       setError('Você precisa estar logado.')
@@ -407,7 +456,8 @@ export default function PessoaCertificadaPage() {
 
       const admin = await resolveIsAdmin(u)
       setIsAdmin(admin)
-      loadBase()
+      void loadBase()
+      void loadExpressos()
     })
 
     return () => unsub()
@@ -418,18 +468,37 @@ export default function PessoaCertificadaPage() {
     if (chave) setQ(chave.replace(/\D/g, ''))
   }, [])
 
+  const expressosByKey = useMemo(() => new Map<string, ExpressoInfo>(expressos.map((item) => [normalizeCode(item.chave), item] as const)), [expressos])
+  const enrichedRows = useMemo(() => rows.map((row) => ({
+    ...row,
+    nomeFantasia: expressosByKey.get(normalizeCode(row.chaveLoja))?.nome || '',
+  })), [rows, expressosByKey])
+  const certsByKey = useMemo(() => {
+    const map = new Map<string, CertRow[]>()
+    for (const row of enrichedRows) {
+      const key = normalizeCode(row.chaveLoja)
+      if (key) map.set(key, [...(map.get(key) || []), row])
+    }
+    return map
+  }, [enrichedRows])
+  const agencyResults = useMemo(() => agenciaBuscada
+    ? expressos.filter((item) => normalizeAgencyCode(item.agencia) === agenciaBuscada)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    : [], [expressos, agenciaBuscada])
+
   const term = q.trim().toLowerCase()
   const hasSearch = term.length > 0
 
   const filtered = useMemo(() => {
     if (!hasSearch) return []
-    return rows.filter((r) =>
+    return enrichedRows.filter((r) =>
       [
         r.cnpj,
         r.nomeCandidato,
         r.chaveLoja,
         r.cpfCandidato,
         r.correspondente,
+        r.nomeFantasia,
         r.statusProva,
         r.dataRealizacao,
       ]
@@ -437,7 +506,7 @@ export default function PessoaCertificadaPage() {
         .toLowerCase()
         .includes(term)
     )
-  }, [rows, term, hasSearch])
+  }, [enrichedRows, term, hasSearch])
 
   return (
     <section style={{ display: 'grid', gap: '1.25rem' }}>
@@ -453,7 +522,7 @@ export default function PessoaCertificadaPage() {
 
       <div className="card" style={{ display: 'grid', gap: '1rem' }}>
         <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button className="btn-primary" onClick={loadBase} disabled={loading || checkingAuth}>
+          <button className="btn-primary" onClick={() => { void loadBase(); void loadExpressos() }} disabled={loading || checkingAuth}>
             {checkingAuth ? 'Verificando login...' : loading ? 'Carregando...' : 'Recarregar base'}
           </button>
 
@@ -513,6 +582,56 @@ export default function PessoaCertificadaPage() {
         )}
       </div>
 
+      <section className="card" style={{ display: 'grid', gap: '1rem' }}>
+        <div>
+          <span className="pill">Consulta por agência</span>
+          <h2 className="h2" style={{ marginTop: '.55rem' }}>Expressos e pessoas certificadas</h2>
+          <p className="p-muted" style={{ marginTop: '.3rem' }}>
+            Informe o código da agência para ver os Expressos vinculados e os registros de certificação de cada Chave Loja.
+          </p>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setAgenciaBuscada(normalizeAgencyCode(agenciaInput))
+          }}
+          style={{ display: 'flex', gap: '.6rem', alignItems: 'end', flexWrap: 'wrap' }}
+        >
+          <label style={{ flex: '1 1 200px' }}>
+            <span className="label">Código da agência</span>
+            <input className="input" inputMode="numeric" value={agenciaInput} onChange={(event) => setAgenciaInput(event.target.value.replace(/[^\d/-]/g, ''))} placeholder="Ex.: 3580" required />
+          </label>
+          <button className="btn-primary" type="submit" disabled={!normalizeAgencyCode(agenciaInput) || checkingAuth || expressosLoading || loading}>Buscar agência</button>
+          {agenciaBuscada && <button className="btn-ghost" type="button" onClick={() => { setAgenciaInput(''); setAgenciaBuscada('') }}>Limpar</button>}
+        </form>
+        {expressosError && <p role="alert" style={{ color: '#b42318' }}>{expressosError}</p>}
+        {(expressosLoading || loading) && <p className="p-muted">Carregando as bases de consulta…</p>}
+        {agenciaBuscada && !expressosError && !expressosLoading && !loading && (
+          <div style={{ display: 'grid', gap: '.8rem' }}>
+            <div className="pill">Agência {agenciaBuscada} · {agencyResults.length} Expresso(s)</div>
+            {agencyResults.length === 0 && <p className="p-muted">Nenhum Expresso encontrado para essa agência no Expresso Geral.</p>}
+            {agencyResults.map((expresso) => {
+              const certs = certsByKey.get(normalizeCode(expresso.chave)) || []
+              return (
+                <article key={expresso.chave} className="card-soft" style={{ display: 'grid', gap: '.6rem' }}>
+                  <div>
+                    <strong style={{ fontSize: '1.05rem' }}>{expresso.nome || 'Nome fantasia não informado'}</strong>
+                    <div className="p-muted">Chave Loja {expresso.chave} · PACB {expresso.pacb || '—'} · {expresso.municipio || 'Município não informado'}</div>
+                  </div>
+                  {certs.length ? certs.map((cert, index) => (
+                    <div key={`${cert.cpfCandidato}-${index}`} style={{ borderLeft: '3px solid rgba(190,18,60,.35)', paddingLeft: '.7rem', display: 'grid', gap: '.2rem' }}>
+                      <b>{cert.nomeCandidato || 'Sem pessoa certificada informada'}</b>
+                      {cert.cpfCandidato && <span className="p-muted">CPF {maskCPF(cert.cpfCandidato)}</span>}
+                      <span className="p-muted">{cert.statusProva || '—'} · {cert.dataRealizacao || 'Data não informada'}</span>
+                    </div>
+                  )) : <span className="p-muted">Nenhum registro de certificação vinculado a esta Chave Loja.</span>}
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       {hasSearch && (
         <>
           <div className="card" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -557,8 +676,13 @@ export default function PessoaCertificadaPage() {
                     </div>
 
                     <div style={{ display: 'grid', gap: '.25rem' }}>
+                      <div className="p-muted" style={{ fontSize: 12 }}>Nome fantasia do Expresso</div>
+                      <div style={{ fontWeight: 900 }}>{r.nomeFantasia || '—'}</div>
+                    </div>
+
+                    <div style={{ display: 'grid', gap: '.25rem' }}>
                       <div className="p-muted" style={{ fontSize: 12 }}>
-                        Correspondente
+                        Razão social / correspondente
                       </div>
                       <div style={{ fontWeight: 900 }}>{r.correspondente || '—'}</div>
                     </div>
