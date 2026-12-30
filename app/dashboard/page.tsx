@@ -537,6 +537,9 @@ export default function DashboardPage() {
     { href: '/dashboard/simulador', titulo: 'Simulador de Comissão', descricao: 'Simular comissão de produtos e resultados.', icone: '🧮', categoria: 'Simuladores' },
     { href: '/dashboard/simulador/abertura-conta', titulo: 'Simulador Abertura de Conta', descricao: 'Treinar o fluxo completo de abertura de conta.', icone: '🏦', categoria: 'Simuladores' },
     { href: '/dashboard/simulador/consignado-inss', titulo: 'Simulador Consignado INSS', descricao: 'Treinar a jornada do crédito consignado INSS, da validação à confirmação.', icone: '💳', categoria: 'Simuladores' },
+    ...(user?.email?.trim().toLowerCase() === 'marcelo@treinexpresso.com.br'
+      ? [{ href: '/dashboard/indicacoes-influenciador', titulo: 'Indicações Influenciador', descricao: 'Consultar inscrições da campanha e baixar a planilha Excel.', icone: '📣', categoria: 'Administração' }]
+      : []),
   ]
 
   return (

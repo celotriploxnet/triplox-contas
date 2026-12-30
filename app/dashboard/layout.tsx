@@ -67,6 +67,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {user?.email?.trim().toLowerCase() === ADMIN_EMAIL && (
               <NavLink href="/dashboard/expressos/analise-producao" label="Análise Produção" />
             )}
+            {user?.email?.trim().toLowerCase() === ADMIN_EMAIL && (
+              <NavLink href="/dashboard/indicacoes-influenciador" label="Indicações" />
+            )}
             <NavLink href="/dashboard/treinamentos" label="Treinamentos" />
             <NavLink href="/dashboard/agenda" label="Agenda" />
             <NavLink href="/dashboard/pos-treinamento" label="Pós-treinamento" />
